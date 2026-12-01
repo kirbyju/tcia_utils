@@ -127,11 +127,15 @@ class DatasetMethods:
             raise ProtocolError("Dataset detail has no valid datasets")
         return result
 
-    def get_access(self, short_title: str) -> Result[dict[str, Any]]:
+    def get_access(
+        self, short_title: str, *, dataset_type: str | None = None
+    ) -> Result[dict[str, Any]]:
         """Summarize published access terms and download groups.
 
         Args:
             short_title: Published dataset short title.
+            dataset_type: Optional "collection" or "analysis_result" selector.
+                Legacy spellings such as "Analysis Result" are accepted.
 
         Returns:
             Result with .data["dataset"], download_groups, controlled_access_policy_url and notes.
@@ -142,15 +146,29 @@ class DatasetMethods:
             TCIAError: The service, a required component, or an HTTP request is unavailable.
 
         Notes:
-            This route returns one dataset_type; use get_dataset() to review ambiguous titles.
+            Use get_dataset() to review ambiguous titles, then pass dataset_type to choose one.
             Open access is subject to the license. Controlled metadata or a manifest does not
             grant authorization to retrieve files."""
+        params = None
+        if dataset_type is not None:
+            if not isinstance(dataset_type, str):
+                raise InvalidRequestError("dataset_type must be collection or analysis_result")
+            kind = "_".join(dataset_type.casefold().replace("_", " ").replace("-", " ").split())
+            kind = kind.removesuffix("s")
+            if kind not in {"collection", "analysis_result"}:
+                raise InvalidRequestError("dataset_type must be collection or analysis_result")
+            params = {"dataset_type": kind}
         result = self._result(
             "GET", f"/v2/datasets/{_segment(short_title, 'short_title')}/access",
+            params=params,
             required_fields={"dataset": dict, "download_groups": dict,
                              "controlled_access_policy_url": str, "notes": list},
             note_keys=("notes",), bounded=True,
         )
+        if params is not None:
+            returned = result.data["dataset"].get("dataset_type")
+            if not isinstance(returned, str) or returned.casefold().replace(" ", "_") != params["dataset_type"]:
+                raise ProtocolError("Access summary dataset_type does not match the requested dataset_type")
         if not all(isinstance(group, str) and isinstance(rows, list) and
                    all(isinstance(row, dict) for row in rows)
                    for group, rows in result.data["download_groups"].items()):

@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from tcia_utils import InvalidRequestError, NotFoundError, ServiceUnavailableError, TCIAClient
+from tcia_utils import InvalidRequestError, NotFoundError, ProtocolError, ServiceUnavailableError, TCIAClient
 
 
 DatasetClient = TCIAClient
@@ -84,6 +84,42 @@ def test_access_retains_download_groups_and_policy():
     assert set(result.data["download_groups"]) == {"open", "controlled"}
     assert result.data["download_groups"]["controlled"][0]["route_manifest_kind"] == "drs_uri"
     assert result.completeness.state == "unknown"
+    assert not calls[-1].url.params
+
+
+@pytest.mark.parametrize(("selected", "wire_type", "returned"), [
+    ("collection", "collection", "Collection"),
+    ("analysis_result", "analysis_result", "Analysis Result"),
+    (" Analysis-Results ", "analysis_result", "Analysis Result"),
+])
+def test_access_forwards_dataset_type(selected, wire_type, returned):
+    calls = []
+    response = {
+        "dataset": {"short_title": "SHARED", "dataset_type": returned},
+        "download_groups": {"open": [{"download_id": "selected", "dataset_type": returned}]},
+        "controlled_access_policy_url": "https://policy.example/",
+        "notes": [],
+    }
+    with make_client({"/v2/datasets/SHARED/access": response}, calls) as tc:
+        result = tc.get_access("SHARED", dataset_type=selected)
+    assert calls[-1].url.params["dataset_type"] == wire_type
+    assert result.data["dataset"]["dataset_type"] == returned
+
+
+def test_access_rejects_invalid_or_mismatched_dataset_type():
+    calls = []
+    response = {
+        "dataset": {"short_title": "SHARED", "dataset_type": "Collection"},
+        "download_groups": {},
+        "controlled_access_policy_url": "https://policy.example/",
+        "notes": [],
+    }
+    with make_client({"/v2/datasets/SHARED/access": response}, calls) as tc:
+        with pytest.raises(InvalidRequestError, match="dataset_type"):
+            tc.get_access("SHARED", dataset_type="both")
+        assert not calls
+        with pytest.raises(ProtocolError, match="does not match"):
+            tc.get_access("SHARED", dataset_type="analysis_result")
 
 
 def test_download_filters_use_supported_route_and_reject_oversize():

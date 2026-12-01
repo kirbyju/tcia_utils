@@ -39,7 +39,7 @@ search_datasets(*, query=None, short_titles=None, dataset_type="both",
     programs=None, external_resources=None, has_external_clinical_resource=None,
     doi=None, limit=25, cursor=None) -> Page[DatasetSummary]
 get_dataset(short_title) -> Result[DatasetDetailResponse]
-get_access(short_title) -> Result[AccessSummaryResponse]
+get_access(short_title, *, dataset_type=None) -> Result[AccessSummaryResponse]
 list_downloads(short_title, *, access_levels=None, modalities=None,
     data_types=None, download_types=None, file_types=None,
     requires_annotations=False, limit=25, cursor=None) -> Page[Download]
