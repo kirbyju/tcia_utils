@@ -124,8 +124,9 @@ jobs:
           import nbformat, pandas, tcia_utils
           import subprocess
           import tcia_data_retriever as tdr
+          from importlib.metadata import version
           from inspect import signature
-          assert tdr.build_info()["version"] == "0.1.0"
+          assert tdr.build_info()["version"] == version("tcia-data-retriever")
           assert "progress" in signature(tdr.download).parameters
           print(tcia_utils.__file__)
           result = subprocess.run([str(tdr.executable()), "--version"], check=True, capture_output=True, text=True)

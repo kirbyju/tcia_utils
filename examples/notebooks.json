@@ -1,7 +1,7 @@
 {
   "repository": "kirbyju/TCIA_Notebooks",
-  "ref": "ca0664ed3a1bb389ca343aea8b701be582f77a38",
+  "ref": "f7434166dd0362dfa88cf0c3e8bfe6bd869b2eb1",
   "directory": "tcia_utils_v4",
-  "package_version": "4.0.0a20",
+  "package_version": "4.0.0a21",
   "notebook_count": 1
 }
